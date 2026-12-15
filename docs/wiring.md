@@ -1,38 +1,27 @@
 # Wiring
 
-All sensor grounds and the ESP32 GND must be connected together (common ground).
+Connect all the grounds together (ESP32 GND and every sensor GND).
 
-## Connections
+| Sensor | VCC | Signal |
+|---|---|---|
+| pH sensor | 5V (VIN) | GPIO 34 through divider |
+| Turbidity sensor | 5V (VIN) | GPIO 35 through divider |
+| TDS sensor | 3.3V | GPIO 32 (direct) |
+| LED | - | GPIO 2 |
+| Buzzer | - | GPIO 25 |
 
-| Sensor module | Powered from | Signal goes to | Divider? |
-|---|---|---|---|
-| pH sensor (e.g. PH-4502C) | 5V (VIN pin) | GPIO 34 | Yes, 10k + 10k |
-| Turbidity sensor (e.g. DFRobot SEN0189) | 5V (VIN pin) | GPIO 35 | Yes, 10k + 10k |
-| TDS sensor (e.g. DFRobot SEN0244) | 3.3V | GPIO 32 | No |
-| Alert LED | — | GPIO 2 (on-board LED) | — |
-| Buzzer (optional, active type) | — | GPIO 25 | — |
+## Voltage divider
 
-## Why the voltage divider?
-
-The ESP32's analog input can only safely read up to about 3.3 V. The pH and turbidity modules run on 5 V, and their output can go above 4 V, which can damage the pin or give wrong readings.
-
-A divider made of two equal resistors halves the voltage:
+The pH and turbidity sensor outputs can go above 4V, which is too much for the ESP32. I used two 10k resistors to cut it in half:
 
 ```
-Sensor OUT ──[ 10kΩ ]──┬──► ESP32 GPIO (34 or 35)
-                       │
-                    [ 10kΩ ]
-                       │
-                      GND
+sensor out ---[10k]---+--- ESP32 pin
+                      |
+                    [10k]
+                      |
+                     GND
 ```
 
-The code multiplies the reading by 2.0 (`PH_DIVIDER`, `TURBIDITY_DIVIDER` in `config.h`) to get the sensor's real voltage back. If you use different resistors, the factor is `(R_top + R_bottom) / R_bottom`.
+In the code the reading is multiplied by 2 to get the real sensor voltage back.
 
-## Why GPIO 32, 34 and 35?
-
-These are ADC1 pins. The ESP32's ADC2 pins stop working while Wi-Fi is on, so analog sensors must use ADC1 (GPIO 32–39) in any Wi-Fi project.
-
-## Photo
-
-<!-- Add a clear photo of your wiring here, e.g.: -->
-<!-- ![Wiring](../images/wiring.jpg) -->
+<!-- add wiring photo here -->
