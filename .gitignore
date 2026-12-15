@@ -1,0 +1,12 @@
+# Private credentials - never commit
+firmware/**/secrets.h
+
+# Build output
+build/
+*.bin
+*.elf
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.vscode/
