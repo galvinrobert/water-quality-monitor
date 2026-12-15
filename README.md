@@ -1,102 +1,66 @@
-# Water Quality Monitor (ESP32 + IoT)
+# Water Quality Monitor
 
-A real-time water quality monitoring system that measures **pH**, **turbidity** and **Total Dissolved Solids (TDS)**. It streams the readings to a live **ThingSpeak** dashboard and raises an on-device alert when the water falls outside Indian drinking-water limits (BIS IS 10500:2012).
+ESP32 based system to check drinking water quality. It measures pH, turbidity and TDS, uploads the readings to ThingSpeak and turns on an LED and buzzer if any value goes out of the safe range.
 
-<!-- Add a photo of your finished setup here: -->
-<!-- ![Setup](images/setup.jpg) -->
+This was my academic project in ECE at St. Joseph's College of Engineering, Chennai.
 
-<!-- Link your demo video (YouTube / Google Drive) here: -->
-<!-- **Demo video:** [Watch on YouTube](https://youtu.be/your-video) -->
+<!-- add a photo of the setup here -->
 
-<!-- Link your public ThingSpeak channel here: -->
-<!-- **Live dashboard:** [ThingSpeak channel](https://thingspeak.com/channels/XXXXXXX) -->
+## Components used
 
-## Features
+- ESP32 dev board
+- pH sensor module with probe (PH-4502C)
+- Turbidity sensor (DFRobot SEN0189)
+- TDS sensor (DFRobot SEN0244)
+- 4 x 10k resistors (for voltage dividers)
+- LED and buzzer
+- Breadboard and jumper wires
 
-- Reads 3 analog water-quality sensors on an ESP32
-- **Median filtering** (30 samples per reading) to reject noise spikes from the analog sensors
-- **Two-point pH calibration** and calibrated TDS/turbidity conversion
-- **Temperature compensation** for TDS
-- Uploads data over Wi-Fi to ThingSpeak every 20 s, where it's charted live
-- **Alert LED/buzzer** when pH, TDS or turbidity crosses safe limits, plus a Serial log saying which limit was crossed
-- Calibration mode that prints raw sensor voltages
-- Credentials kept out of the code (`secrets.h` is git-ignored)
+## Connections
 
-## How it works
+- pH sensor output → 10k/10k divider → GPIO 34
+- Turbidity sensor output → 10k/10k divider → GPIO 35
+- TDS sensor output → GPIO 32
+- LED → GPIO 2, buzzer → GPIO 25
 
-```
- pH sensor ──┐
- Turbidity ──┼──► ESP32 ADC ──► median filter ──► calibration ──► pH / NTU / ppm
- TDS sensor ─┘                                                    │
-                                              ┌───────────────────┴──────────────┐
-                                              ▼                                  ▼
-                                   Threshold check (IS 10500)          Wi-Fi → ThingSpeak
-                                              │                          (live charts)
-                                              ▼
-                                      Alert LED / buzzer
-```
+The pH and turbidity modules work on 5V, so their output goes through a voltage divider before the ESP32 pin (the ESP32 ADC only takes up to 3.3V). All sensors use ADC1 pins because ADC2 pins don't work when wifi is on.
 
-### Safety limits used
+More details in [docs/wiring.md](docs/wiring.md).
 
-| Parameter | Limit used | Source |
-|---|---|---|
-| pH | 6.5 – 8.5 | IS 10500:2012 |
-| TDS | ≤ 500 mg/L (acceptable limit) | IS 10500:2012 |
-| Turbidity | ≤ 5 NTU (permissible limit) | IS 10500:2012 |
+## Safe limits
 
-## Hardware
+I used the limits from IS 10500:2012 (Indian drinking water standard):
 
-| Component | Notes |
-|---|---|
-| ESP32 Dev Module | Wi-Fi + 12-bit ADC |
-| Analog pH sensor + probe (e.g. PH-4502C) | Powered at 5 V, output through a divider |
-| Turbidity sensor (e.g. DFRobot SEN0189) | Powered at 5 V, output through a divider |
-| TDS sensor (e.g. DFRobot SEN0244) | Powered at 3.3 V |
-| 4 × 10 kΩ resistors | Two voltage dividers |
-| LED / active buzzer (optional) | Alert output |
+- pH: 6.5 to 8.5
+- TDS: below 500 ppm
+- Turbidity: below 5 NTU
 
-Full wiring and the reasoning behind it: **[docs/wiring.md](docs/wiring.md)**
+## How to run
 
-## Setup
+1. Install Arduino IDE and add the ESP32 board package
+2. Make a ThingSpeak channel with 4 fields (pH, turbidity, TDS, alert) and copy the write API key
+3. Copy `secrets.example.h` to `secrets.h` and fill in your wifi name, password and API key
+4. Open `firmware/water_quality_monitor/water_quality_monitor.ino` and upload it to the ESP32
+5. Open Serial Monitor at 115200 baud to see the readings
 
-1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and add ESP32 support (Boards Manager → search **esp32** by Espressif → Install).
-2. Create a free [ThingSpeak](https://thingspeak.com) channel with 4 fields: `pH`, `Turbidity (NTU)`, `TDS (ppm)`, `Alert`. Copy its **Write API Key**.
-3. In `firmware/water_quality_monitor/`, copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi name, password and API key.
-4. Open `water_quality_monitor.ino`, select **ESP32 Dev Module** as the board, and upload.
-5. Calibrate the sensors: **[docs/calibration.md](docs/calibration.md)**.
+## Calibration
+
+The sensors need to be calibrated before the readings mean anything. I used pH 7 and pH 4 buffer solutions for the pH probe, clear water for the turbidity sensor and a TDS pen to check the TDS readings. Steps are in [docs/calibration.md](docs/calibration.md).
 
 ## Results
 
-<!-- Fill this in with YOUR measured values after calibration. -->
+<!-- update this table after testing -->
 
-| Sample | pH | Turbidity (NTU) | TDS (ppm) | Reference reading | Alert? |
-|---|---|---|---|---|---|
-| Distilled / RO water | | | | | |
-| Tap water | | | | | |
-| Bottled water | | | | | |
-| Salt water (0.5 g/L) | | | | | |
-| Muddy water | | | | | |
+| Sample | pH | Turbidity (NTU) | TDS (ppm) | Status |
+|---|---|---|---|---|
+| RO water | | | | |
+| Tap water | | | | |
+| Bottled water | | | | |
+| Salt water | | | | |
+| Muddy water | | | | |
 
-**Calibration accuracy:** pH ± ___ (checked against pH 7.00 buffer), TDS within ___ % of a reference TDS pen.
+## Things to improve
 
-## Limitations
-
-- Low-cost turbidity sensors can tell clear water from cloudy water but cannot resolve the 1 NTU drinking-water limit.
-- Water temperature is assumed to be 25 °C. A DS18B20 probe would make TDS compensation accurate.
-- pH probes drift over time and need recalibration every few weeks.
-
-## Future work
-
-- [ ] Add a DS18B20 temperature sensor for real temperature compensation
-- [ ] Build a custom web dashboard (React) with history and alert notifications
-- [ ] Battery power with deep sleep for field deployment
-- [ ] Design a custom PCB in KiCad
-
-## Author
-
-**Galvin Robert S**, B.E. Electronics and Communication Engineering, St. Joseph's College of Engineering, Chennai
-<!-- [LinkedIn](https://linkedin.com/in/your-profile) -->
-
-## License
-
-MIT, see [LICENSE](LICENSE).
+- Add a DS18B20 temperature sensor (right now temperature is assumed as 25°C)
+- Make my own web dashboard instead of ThingSpeak
+- Put it in a proper waterproof box
